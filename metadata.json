@@ -1,0 +1,6 @@
+{
+  "name": "Cuentos para Colorear",
+  "description": "Generador offline de libros para colorear en SVG listos para imprimir en A4 a partir de historias escritas por el usuario.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

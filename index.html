@@ -1,0 +1,2418 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cuentos para Colorear — Generador de libros en A4</title>
+    <meta
+      name="description"
+      content="Generador offline de libros para colorear en SVG listos para imprimir en A4 a partir de historias escritas por el usuario."
+    />
+    <meta property="og:title" content="Cuentos para Colorear" />
+    <meta
+      property="og:description"
+      content="Generador offline de libros para colorear en SVG listos para imprimir en A4 a partir de historias escritas por el usuario."
+    />
+    <meta property="og:type" content="website" />
+
+    <style>
+      /* =====================================================================
+         1. VARIABLES CSS Y CONFIGURACIÓN BASE
+         ===================================================================== */
+      :root {
+        --bg-canvas: #f3f4f6;
+        --bg-surface: #ffffff;
+        --bg-subtle: #f8f9fb;
+        --text-primary: #14171c;
+        --text-secondary: #4b5563;
+        --text-muted: #6b7280;
+        --border-hairline: #e2e5eb;
+        --border-strong: #cbd2dc;
+        --accent: #1d4ed8;
+        --accent-hover: #1e40af;
+        --accent-soft: #eff6ff;
+        --danger: #b91c1c;
+        --danger-bg: #fef2f2;
+        --danger-border: #fecaca;
+        --radius-sm: 8px;
+        --radius-md: 12px;
+        --radius-lg: 16px;
+        --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.05);
+        --shadow-md: 0 6px 20px rgba(16, 24, 40, 0.07), 0 1px 3px rgba(16, 24, 40, 0.05);
+        --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          Helvetica, Arial, sans-serif;
+        --font-serif: Georgia, Cambria, "Times New Roman", Times, serif;
+        --transition-fast: 160ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        background-color: var(--bg-canvas);
+        color: var(--text-primary);
+        font-family: var(--font-sans);
+        font-size: 15px;
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      /* =====================================================================
+         2. CABECERA Y LAYOUT PRINCIPAL
+         ===================================================================== */
+      .app-header {
+        background-color: var(--bg-surface);
+        border-bottom: 1px solid var(--border-hairline);
+        padding: 14px 24px;
+      }
+
+      .app-header-inner {
+        max-width: 1440px;
+        margin: 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+      }
+
+      .brand-title {
+        margin: 0;
+        font-size: 1.25rem;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        color: var(--text-primary);
+        white-space: nowrap;
+      }
+
+      .header-meta {
+        font-size: 0.875rem;
+        color: var(--text-secondary);
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+      }
+
+      .workspace {
+        max-width: 1440px;
+        margin: 0 auto;
+        padding: 24px;
+        display: grid;
+        grid-template-columns: 380px minmax(0, 1fr);
+        gap: 28px;
+        align-items: start;
+      }
+
+      /* =====================================================================
+         3. PANEL LATERAL DE CONTROLES (STICKY EN ESCRITORIO)
+         ===================================================================== */
+      .controls-panel {
+        background-color: var(--bg-surface);
+        border: 1px solid var(--border-hairline);
+        border-radius: var(--radius-lg);
+        box-shadow: var(--shadow-sm);
+        padding: 22px;
+        position: sticky;
+        top: 24px;
+        max-height: calc(100vh - 48px);
+        overflow-y: auto;
+      }
+
+      .panel-section {
+        margin-bottom: 18px;
+      }
+
+      .panel-section:last-child {
+        margin-bottom: 0;
+      }
+
+      .section-label {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 0.875rem;
+        font-weight: 600;
+        color: var(--text-primary);
+        margin-bottom: 6px;
+      }
+
+      .required-mark {
+        color: var(--accent);
+        font-weight: 700;
+      }
+
+      .optional-mark {
+        font-weight: 400;
+        font-size: 0.78rem;
+        color: var(--text-muted);
+      }
+
+      .text-input,
+      .textarea-input,
+      .number-input {
+        width: 100%;
+        font-family: var(--font-sans);
+        font-size: 0.9375rem;
+        color: var(--text-primary);
+        background-color: var(--bg-surface);
+        border: 1px solid var(--border-strong);
+        border-radius: var(--radius-sm);
+        padding: 10px 12px;
+        transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+      }
+
+      .text-input:focus-visible,
+      .textarea-input:focus-visible,
+      .number-input:focus-visible,
+      .btn:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+
+      .text-input:focus,
+      .textarea-input:focus,
+      .number-input:focus {
+        border-color: var(--accent);
+      }
+
+      .textarea-input {
+        min-height: 170px;
+        resize: vertical;
+        line-height: 1.55;
+      }
+
+      .field-meta-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-top: 6px;
+        font-size: 0.78rem;
+        color: var(--text-muted);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .link-reset {
+        background: none;
+        border: none;
+        padding: 2px 4px;
+        font-family: var(--font-sans);
+        font-size: 0.78rem;
+        font-weight: 500;
+        color: var(--text-secondary);
+        cursor: pointer;
+        text-decoration: underline;
+        border-radius: 4px;
+      }
+
+      .link-reset:hover {
+        color: var(--text-primary);
+      }
+
+      /* Ejemplos rápidos */
+      .examples-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+      }
+
+      /* Fila de número de hojas + botón Auto */
+      .sheets-row {
+        display: flex;
+        align-items: stretch;
+        gap: 8px;
+      }
+
+      .sheets-row .number-input {
+        flex: 1;
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* Botones */
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        font-family: var(--font-sans);
+        font-size: 0.875rem;
+        font-weight: 600;
+        line-height: 1.2;
+        padding: 10px 16px;
+        border-radius: var(--radius-sm);
+        border: 1px solid transparent;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background-color var(--transition-fast), border-color var(--transition-fast),
+          color var(--transition-fast), transform var(--transition-fast);
+      }
+
+      .btn:active {
+        transform: translateY(1px);
+      }
+
+      .btn-primary {
+        background-color: var(--accent);
+        color: #ffffff;
+      }
+
+      .btn-primary:hover {
+        background-color: var(--accent-hover);
+      }
+
+      .btn-secondary {
+        background-color: var(--bg-surface);
+        color: var(--text-primary);
+        border-color: var(--border-strong);
+      }
+
+      .btn-secondary:hover {
+        background-color: var(--bg-subtle);
+        border-color: var(--text-secondary);
+      }
+
+      .btn-example {
+        background-color: var(--bg-subtle);
+        color: var(--text-primary);
+        border-color: var(--border-hairline);
+        padding: 8px 8px;
+        font-size: 0.78rem;
+        font-weight: 600;
+        white-space: normal;
+        text-align: center;
+        min-height: 40px;
+      }
+
+      .btn-example:hover {
+        background-color: var(--accent-soft);
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+
+      .btn-example.is-active {
+        background-color: var(--accent-soft);
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+
+      .btn-auto {
+        padding: 10px 16px;
+        min-height: 42px;
+      }
+
+      .actions-stack {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 10px;
+        margin-top: 20px;
+        padding-top: 18px;
+        border-top: 1px solid var(--border-hairline);
+      }
+
+      .actions-stack .btn {
+        min-height: 44px;
+        width: 100%;
+      }
+
+      .validation-box {
+        display: none;
+        margin-top: 12px;
+        padding: 10px 12px;
+        border-radius: var(--radius-sm);
+        background-color: var(--danger-bg);
+        border: 1px solid var(--danger-border);
+        color: var(--danger);
+        font-size: 0.85rem;
+        font-weight: 500;
+      }
+
+      .validation-box.is-visible {
+        display: block;
+      }
+
+      /* =====================================================================
+         4. ÁREA DE VISTA PREVIA Y ESTADO VACÍO
+         ===================================================================== */
+      .preview-area {
+        min-width: 0;
+      }
+
+      .preview-toolbar {
+        display: none;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-bottom: 18px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid var(--border-hairline);
+      }
+
+      .preview-toolbar.is-visible {
+        display: flex;
+      }
+
+      .preview-heading {
+        margin: 0;
+        font-size: 1.0625rem;
+        font-weight: 700;
+        color: var(--text-primary);
+      }
+
+      .preview-subtext {
+        font-size: 0.875rem;
+        color: var(--text-secondary);
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* Estado vacío */
+      .empty-state {
+        background-color: var(--bg-surface);
+        border: 1px solid var(--border-hairline);
+        border-radius: var(--radius-lg);
+        box-shadow: var(--shadow-sm);
+        padding: 48px 32px;
+        text-align: center;
+        max-width: 760px;
+        margin: 12px auto 0;
+      }
+
+      .empty-state.is-hidden {
+        display: none;
+      }
+
+      .empty-illustration {
+        width: 148px;
+        height: 148px;
+        margin: 0 auto 20px;
+        display: block;
+      }
+
+      .empty-title {
+        margin: 0 0 10px;
+        font-size: 1.375rem;
+        font-weight: 700;
+        color: var(--text-primary);
+        text-wrap: balance;
+      }
+
+      .empty-desc {
+        margin: 0 auto 28px;
+        max-width: 52ch;
+        color: var(--text-secondary);
+        font-size: 0.95rem;
+      }
+
+      .empty-steps {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+        text-align: left;
+        margin-top: 8px;
+        padding-top: 24px;
+        border-top: 1px solid var(--border-hairline);
+      }
+
+      .empty-step-num {
+        display: block;
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: var(--accent);
+        margin-bottom: 4px;
+      }
+
+      .empty-step-title {
+        margin: 0 0 4px;
+        font-size: 0.9375rem;
+        font-weight: 600;
+        color: var(--text-primary);
+      }
+
+      .empty-step-text {
+        margin: 0;
+        font-size: 0.85rem;
+        color: var(--text-secondary);
+      }
+
+      /* Cuadrícula de tarjetas A4 */
+      .pages-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+        gap: 24px;
+      }
+
+      .page-card {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .page-card-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 0 2px;
+      }
+
+      .page-card-label {
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: var(--text-secondary);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .btn-download-svg {
+        padding: 6px 12px;
+        font-size: 0.8rem;
+        min-height: 34px;
+        border-radius: var(--radius-sm);
+      }
+
+      .a4-sheet {
+        width: 100%;
+        aspect-ratio: 210 / 297;
+        background-color: #ffffff;
+        border: 1px solid var(--border-hairline);
+        border-radius: var(--radius-sm);
+        box-shadow: var(--shadow-md);
+        overflow: hidden;
+      }
+
+      .a4-sheet svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+
+      /* =====================================================================
+         5. RESPONSIVE MÓVIL Y TABLET
+         ===================================================================== */
+      @media (max-width: 960px) {
+        .workspace {
+          grid-template-columns: 1fr;
+          padding: 16px;
+          gap: 20px;
+        }
+
+        .controls-panel {
+          position: static;
+          max-height: none;
+          overflow-y: visible;
+          padding: 18px;
+        }
+
+        .empty-steps {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      @media (max-width: 540px) {
+        .app-header {
+          padding: 12px 16px;
+        }
+
+        .header-meta {
+          display: none;
+        }
+
+        .examples-grid {
+          grid-template-columns: 1fr;
+        }
+
+        .pages-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          transition-duration: 0.01ms !important;
+        }
+      }
+
+      /* =====================================================================
+         6. IMPRESIÓN / PDF EN A4 VERTICAL
+         ===================================================================== */
+      @page {
+        size: A4 portrait;
+        margin: 0;
+      }
+
+      @media print {
+        html,
+        body {
+          margin: 0 !important;
+          padding: 0 !important;
+          width: 210mm !important;
+          background: #ffffff !important;
+        }
+
+        .app-header,
+        .controls-panel,
+        .preview-toolbar,
+        .empty-state,
+        .page-card-bar {
+          display: none !important;
+        }
+
+        .workspace,
+        .preview-area,
+        .pages-grid {
+          display: block !important;
+          width: 210mm !important;
+          max-width: none !important;
+          margin: 0 !important;
+          padding: 0 !important;
+          gap: 0 !important;
+        }
+
+        .page-card {
+          display: block !important;
+          width: 210mm !important;
+          height: 297mm !important;
+          margin: 0 !important;
+          padding: 0 !important;
+          gap: 0 !important;
+          page-break-after: always;
+          break-after: page;
+          overflow: hidden !important;
+        }
+
+        .page-card:last-child {
+          page-break-after: auto !important;
+          break-after: auto !important;
+        }
+
+        .a4-sheet {
+          width: 210mm !important;
+          height: 297mm !important;
+          border: none !important;
+          border-radius: 0 !important;
+          box-shadow: none !important;
+        }
+
+        .a4-sheet svg {
+          width: 210mm !important;
+          height: 297mm !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="app-header-inner">
+        <h1 class="brand-title">Cuentos para Colorear</h1>
+        <div class="header-meta" id="headerSummary">Formato A4 vertical · Ilustraciones SVG</div>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <!-- Panel izquierdo de controles -->
+      <aside class="controls-panel" aria-label="Configuración del libro">
+        <form id="bookForm" novalidate>
+          <div class="panel-section">
+            <span class="section-label">Historias de ejemplo</span>
+            <div class="examples-grid">
+              <button
+                type="button"
+                class="btn btn-example"
+                data-example="bosque"
+              >
+                Bosque mágico
+              </button>
+              <button
+                type="button"
+                class="btn btn-example"
+                data-example="mar"
+              >
+                Aventura en el mar
+              </button>
+              <button
+                type="button"
+                class="btn btn-example"
+                data-example="princesa"
+              >
+                Princesa y dragón
+              </button>
+            </div>
+          </div>
+
+          <div class="panel-section">
+            <label class="section-label" for="bookTitle">
+              <span>Título del libro <span class="required-mark">*</span></span>
+            </label>
+            <input
+              id="bookTitle"
+              name="bookTitle"
+              type="text"
+              class="text-input"
+              value="Mi aventura ilustrada"
+              maxlength="90"
+              required
+              placeholder="Ej. El secreto del bosque"
+            />
+          </div>
+
+          <div class="panel-section">
+            <label class="section-label" for="bookAuthor">
+              <span>Autor/a</span>
+              <span class="optional-mark">Opcional</span>
+            </label>
+            <input
+              id="bookAuthor"
+              name="bookAuthor"
+              type="text"
+              class="text-input"
+              maxlength="60"
+              placeholder="Ej. Lucía Fernández"
+            />
+          </div>
+
+          <div class="panel-section">
+            <label class="section-label" for="bookStory">
+              <span>Historia <span class="required-mark">*</span></span>
+              <button type="button" class="link-reset" id="clearStoryBtn">
+                Limpiar
+              </button>
+            </label>
+            <textarea
+              id="bookStory"
+              name="bookStory"
+              class="textarea-input"
+              required
+              placeholder="Escribe tu cuento aquí. Cada frase u oración puede mencionar elementos como el sol, la luna, estrellas, nubes, lluvia, nieve, arcoíris, árboles, flores, casas, castillos, montañas, mar, barcos o animales..."
+            ></textarea>
+            <div class="field-meta-row">
+              <span id="storyStats">0 frases · 0 palabras</span>
+              <span>Máx. 3 líneas por hoja</span>
+            </div>
+          </div>
+
+          <div class="panel-section">
+            <label class="section-label" for="sheetCount">
+              <span>Número de hojas interiores</span>
+              <span class="optional-mark">1 a 24</span>
+            </label>
+            <div class="sheets-row">
+              <input
+                id="sheetCount"
+                name="sheetCount"
+                type="number"
+                class="number-input"
+                min="1"
+                max="24"
+                value="6"
+                required
+              />
+              <button
+                type="button"
+                class="btn btn-secondary btn-auto"
+                id="autoSheetsBtn"
+                title="Calcular hojas automáticamente según las frases"
+              >
+                Auto
+              </button>
+            </div>
+          </div>
+
+          <div
+            id="validationBox"
+            class="validation-box"
+            role="alert"
+            aria-live="polite"
+          ></div>
+
+          <div class="actions-stack">
+            <button type="submit" class="btn btn-primary" id="generateBtn">
+              Generar libro
+            </button>
+            <button type="button" class="btn btn-secondary" id="printBtn">
+              Imprimir / Guardar PDF
+            </button>
+          </div>
+        </form>
+      </aside>
+
+      <!-- Área derecha de vista previa -->
+      <section class="preview-area" aria-label="Vista previa del libro">
+        <div class="preview-toolbar" id="previewToolbar">
+          <h2 class="preview-heading" id="previewHeading">Vista previa del libro</h2>
+          <span class="preview-subtext" id="previewCount"></span>
+        </div>
+
+        <!-- Estado vacío inicial -->
+        <div class="empty-state" id="emptyState">
+          <svg
+            class="empty-illustration"
+            viewBox="0 0 180 180"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            aria-hidden="true"
+          >
+            <rect
+              x="26"
+              y="22"
+              width="128"
+              height="136"
+              rx="12"
+              stroke="#111111"
+              stroke-width="3"
+            />
+            <line
+              x1="44"
+              y1="22"
+              x2="44"
+              y2="158"
+              stroke="#111111"
+              stroke-width="2.5"
+            />
+            <circle cx="96" cy="64" r="16" stroke="#111111" stroke-width="2.5" />
+            <path
+              d="M96 40V44M96 84V88M72 64H76M116 64H120M79 47L82 50M110 78L113 81M113 47L110 50M82 78L79 81"
+              stroke="#111111"
+              stroke-width="2.5"
+              stroke-linecap="round"
+            />
+            <path
+              d="M56 122C68 110 82 110 96 120C110 110 124 110 138 122"
+              stroke="#111111"
+              stroke-width="2.5"
+              stroke-linecap="round"
+            />
+            <line
+              x1="62"
+              y1="138"
+              x2="132"
+              y2="138"
+              stroke="#111111"
+              stroke-width="2.5"
+              stroke-linecap="round"
+            />
+          </svg>
+          <h2 class="empty-title">Escribe tu historia para crear un libro para colorear</h2>
+          <p class="empty-desc">
+            Cada frase se convertirá en una página ilustrada en línea negra lista para colorear,
+            imprimir en A4 o descargar como archivo SVG independiente.
+          </p>
+          <div class="empty-steps">
+            <div>
+              <span class="empty-step-num">Paso 1</span>
+              <h3 class="empty-step-title">Redacta o elige un cuento</h3>
+              <p class="empty-step-text">
+                Usa uno de los tres ejemplos rápidos o escribe tu propia aventura en español.
+              </p>
+            </div>
+            <div>
+              <span class="empty-step-num">Paso 2</span>
+              <h3 class="empty-step-title">Ajusta las páginas</h3>
+              <p class="empty-step-text">
+                Elige entre 1 y 24 hojas interiores o pulsa Auto para adaptarlas a tus frases.
+              </p>
+            </div>
+            <div>
+              <span class="empty-step-num">Paso 3</span>
+              <h3 class="empty-step-title">Imprime o descarga SVG</h3>
+              <p class="empty-step-text">
+                Guarda todo el libro en PDF A4 vertical o descarga cada hoja por separado.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Cuadrícula de hojas generadas -->
+        <div class="pages-grid" id="pagesGrid" aria-live="polite"></div>
+      </section>
+    </main>
+
+    <script>
+      (() => {
+        'use strict';
+
+        /* ===================================================================
+           1. CONFIGURACIÓN Y CUENTOS DE EJEMPLO
+           =================================================================== */
+        const VIEWBOX_W = 800;
+        const VIEWBOX_H = 1131;
+        const SVG_NS = 'http://www.w3.org/2000/svg';
+        const STROKE_COLOR = '#111111';
+
+        const EXAMPLES = {
+          bosque: {
+            title: 'El secreto del bosque mágico',
+            author: 'Clara Montes',
+            story:
+              'Había una vez una pequeña casa rodeada de grandes árboles verdes y flores de colores. ' +
+              'Cada mañana salía el sol brillante entre nubes suaves mientras cantaban los pájaros. ' +
+              'Un conejo curioso y un oso amable caminaban cerca de la montaña buscando fresas dulces. ' +
+              'De pronto empezó a caer una lluvia suave y apareció un hermoso arcoíris en el cielo. ' +
+              'Una mariposa azul guió a los amigos hasta un claro secreto lleno de flores. ' +
+              'Al caer la noche, la luna y las estrellas iluminaron el bosque mágico en calma.'
+          },
+          mar: {
+            title: 'Aventura en el mar',
+            author: 'Mateo Valdés',
+            story:
+              'Un pequeño gato marinero y un perro valiente subieron a un barco de velas blancas. ' +
+              'El sol brillaba sobre el mar tranquilo mientras varias nubes viajaban por el cielo. ' +
+              'Un pez alegre saltaba entre las olas jugando junto al costado del barco. ' +
+              'Volaron dos pájaros blancos sobre el agua anunciando una isla con árboles y flores. ' +
+              'Cuando llegó la noche, un cielo lleno de estrellas y una luna redonda cuidaron su sueño. ' +
+              'Por la mañana regresaron a casa celebrando con un gran globo de colores.'
+          },
+          princesa: {
+            title: 'La princesa y el dragón amigo',
+            author: 'Elena Ruiz',
+            story:
+              'En lo alto de una montaña se alzaba un castillo antiguo con altas torres y banderas. ' +
+              'Allí vivía una princesa que cuidaba flores en su jardín bajo el sol de la tarde. ' +
+              'Un día bajó volando un dragón simpático entre las nubes buscando un lugar para descansar. ' +
+              'Aunque primero cayó nieve fría sobre el camino, pronto salió un arcoíris brillante. ' +
+              'El dragón y la princesa jugaron con un conejo y lanzaron globos festivos al cielo. ' +
+              'Desde entonces miran juntos la luna y las estrellas desde la ventana del castillo.'
+          }
+        };
+
+        /* ===================================================================
+           2. HASH DETERMINISTA Y GENERADOR PSEUDOALEATORIO
+           =================================================================== */
+        function hashString(str) {
+          let h = 2166136261 >>> 0;
+          for (let i = 0; i < str.length; i++) {
+            h ^= str.charCodeAt(i);
+            h = Math.imul(h, 16777619);
+          }
+          return h >>> 0;
+        }
+
+        function createRng(seedStr) {
+          let a = hashString(seedStr) || 1;
+          return function next() {
+            a |= 0;
+            a = (a + 0x6d2b79f5) | 0;
+            let t = Math.imul(a ^ (a >>> 15), 1 | a);
+            t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+          };
+        }
+
+        function randRange(rng, min, max) {
+          return min + rng() * (max - min);
+        }
+
+        /* ===================================================================
+           3. NORMALIZACIÓN Y DIVISIÓN DE HISTORIA EN ESCENAS
+           =================================================================== */
+        function normalizeSpanish(text) {
+          return text
+            .toLowerCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '');
+        }
+
+        function splitIntoSentences(story) {
+          const cleaned = story.trim().replace(/\s+/g, ' ');
+          if (!cleaned) return [];
+          const matches = cleaned.match(/[^.!?…]+(?:[.!?…]+|\.{3})*(?=\s|$)|[^.!?…]+$/g);
+          if (!matches) return [cleaned];
+          return matches.map((s) => s.trim()).filter(Boolean);
+        }
+
+        function splitStoryIntoScenes(story, targetSheets) {
+          const cleaned = story.trim().replace(/\s+/g, ' ');
+          if (!cleaned) return [];
+
+          const count = Math.max(1, Math.min(24, Math.floor(targetSheets) || 1));
+          const sentences = splitIntoSentences(cleaned);
+
+          if (sentences.length === count) {
+            return sentences;
+          }
+
+          // Caso 1: Menos frases que hojas solicitadas -> dividir por palabras en fragmentos iguales
+          if (sentences.length < count) {
+            const words = cleaned.split(/\s+/).filter(Boolean);
+            if (words.length === 0) return [];
+            const effectiveCount = Math.min(count, words.length);
+            const scenes = [];
+            const baseSize = Math.floor(words.length / effectiveCount);
+            const remainder = words.length % effectiveCount;
+            let cursor = 0;
+
+            for (let i = 0; i < effectiveCount; i++) {
+              const size = baseSize + (i < remainder ? 1 : 0);
+              scenes.push(words.slice(cursor, cursor + size).join(' '));
+              cursor += size;
+            }
+            return scenes;
+          }
+
+          // Caso 2: Más frases que hojas -> agrupar frases consecutivas equilibradamente
+          const scenes = [];
+          const baseGroup = Math.floor(sentences.length / count);
+          const extra = sentences.length % count;
+          let cursor = 0;
+
+          for (let i = 0; i < count; i++) {
+            const groupSize = baseGroup + (i < extra ? 1 : 0);
+            scenes.push(sentences.slice(cursor, cursor + groupSize).join(' '));
+            cursor += groupSize;
+          }
+          return scenes;
+        }
+
+        /* ===================================================================
+           4. DETECCIÓN DE PALABRAS CLAVE EN ESPAÑOL
+           =================================================================== */
+        const KEYWORD_RULES = [
+          { key: 'sol', pattern: /\b(sol|soles|solead[oa]s?|amanecer|atardecer)\b/ },
+          { key: 'luna', pattern: /\b(luna|lunas|lunar|noche|nocturn[oa]s?|medianoche)\b/ },
+          { key: 'estrella', pattern: /\b(estrell[ae]s?|estrellad[oa]s?|lucero)\b/ },
+          { key: 'nube', pattern: /\b(nube|nubes|nublad[oa]s?)\b/ },
+          { key: 'lluvia', pattern: /\b(lluvia|lluvias|llover|llovia|llovio|gota|gotas|tormenta|paraguas)\b/ },
+          { key: 'nieve', pattern: /\b(nieve|nevar|nevaba|nevo|copo|copos|invierno)\b/ },
+          { key: 'arcoiris', pattern: /\b(arcoiris|arco\s+iris)\b/ },
+          { key: 'arbol', pattern: /\b(arbol|arboles|bosque|bosques|pino|pinos|roble|selva)\b/ },
+          { key: 'flor', pattern: /\b(flor|flores|jardin|jardines|rosa|rosas|margarita|tulipan|prado|primavera)\b/ },
+          { key: 'casa', pattern: /\b(casa|casas|casita|cabana|hogar|aldea|pueblo)\b/ },
+          { key: 'castillo', pattern: /\b(castillo|castillos|palacio|torre|torres|fortaleza|princesa|principe|rey|reina)\b/ },
+          { key: 'montana', pattern: /\b(montana|montanas|colina|colinas|sierra|cima|cumbre|valle)\b/ },
+          { key: 'mar', pattern: /\b(mar|mares|agua|aguas|oceano|ola|olas|playa|rio|lago|isla)\b/ },
+          { key: 'barco', pattern: /\b(barco|barcos|barquito|velero|bote|nave|pirata)\b/ },
+          { key: 'gato', pattern: /\b(gato|gata|gatos|gatas|gatito|gatita|minino)\b/ },
+          { key: 'perro', pattern: /\b(perro|perra|perros|perras|perrito|perrita|cachorro)\b/ },
+          { key: 'pajaro', pattern: /\b(pajaro|pajaros|pajarito|ave|aves|paloma|buho|gaviota)\b/ },
+          { key: 'pez', pattern: /\b(pez|peces|pececito|pececitos|ballena|delfin)\b/ },
+          { key: 'mariposa', pattern: /\b(mariposa|mariposas)\b/ },
+          { key: 'conejo', pattern: /\b(conejo|coneja|conejos|conejito|conejita|liebre)\b/ },
+          { key: 'oso', pattern: /\b(oso|osa|osos|osito|osita)\b/ },
+          { key: 'globo', pattern: /\b(globo|globos|aerostatico)\b/ },
+          { key: 'dragon', pattern: /\b(dragon|dragones)\b/ }
+        ];
+
+        function detectKeywords(text) {
+          const norm = normalizeSpanish(text);
+          const found = new Set();
+          for (const rule of KEYWORD_RULES) {
+            if (rule.pattern.test(norm)) {
+              found.add(rule.key);
+            }
+          }
+          // Si no se detectan palabras clave, usar nube, árbol y flor por defecto
+          if (found.size === 0) {
+            found.add('nube');
+            found.add('arbol');
+            found.add('flor');
+          }
+          return found;
+        }
+
+        /* ===================================================================
+           5. UTILIDADES SVG Y BIBLIOTECA DE ELEMENTOS PARA COLOREAR
+           =================================================================== */
+        function svgEl(tag, attrs = {}, parent = null) {
+          const el = document.createElementNS(SVG_NS, tag);
+          for (const [key, value] of Object.entries(attrs)) {
+            el.setAttribute(key, String(value));
+          }
+          if (parent) parent.appendChild(el);
+          return el;
+        }
+
+        function lineGroup(parent, x, y, scale = 1, strokeWidth = 3.2) {
+          const g = svgEl(
+            'g',
+            {
+              transform: `translate(${x.toFixed(1)}, ${y.toFixed(1)}) scale(${scale.toFixed(3)})`,
+              fill: 'none',
+              stroke: STROKE_COLOR,
+              'stroke-width': strokeWidth,
+              'stroke-linecap': 'round',
+              'stroke-linejoin': 'round'
+            },
+            parent
+          );
+          return g;
+        }
+
+        // --- Marco decorativo de página ---
+        function drawPageFrame(svg, isCover) {
+          // Fondo blanco de papel
+          svgEl('rect', { x: 0, y: 0, width: VIEWBOX_W, height: VIEWBOX_H, fill: '#ffffff' }, svg);
+
+          const frameGroup = svgEl(
+            'g',
+            {
+              fill: 'none',
+              stroke: STROKE_COLOR,
+              'stroke-linecap': 'round',
+              'stroke-linejoin': 'round'
+            },
+            svg
+          );
+
+          svgEl(
+            'rect',
+            { x: 30, y: 30, width: 740, height: 1071, rx: 24, 'stroke-width': 3.6 },
+            frameGroup
+          );
+          svgEl(
+            'rect',
+            {
+              x: 42,
+              y: 42,
+              width: 716,
+              height: 1047,
+              rx: 16,
+              'stroke-width': 1.8,
+              'stroke-dasharray': isCover ? '10 6' : 'none'
+            },
+            frameGroup
+          );
+
+          // Pequeñas flores/estrellas decorativas en las 4 esquinas del marco
+          const corners = [
+            [58, 58],
+            [742, 58],
+            [58, 1073],
+            [742, 1073]
+          ];
+          for (const [cx, cy] of corners) {
+            if (isCover) {
+              drawStar(frameGroup, cx, cy, 12, 2.2);
+            } else {
+              svgEl('circle', { cx, cy, r: 6, 'stroke-width': 2 }, frameGroup);
+              svgEl('circle', { cx, cy, r: 2, 'stroke-width': 1.8 }, frameGroup);
+            }
+          }
+        }
+
+        // --- Cielo y clima ---
+        function drawSun(parent, cx, cy, scale = 1) {
+          const g = lineGroup(parent, cx, cy, scale, 3.2);
+          svgEl('circle', { cx: 0, cy: 0, r: 34 }, g);
+          for (let i = 0; i < 12; i++) {
+            const ang = (i * Math.PI) / 6;
+            const r1 = 44;
+            const r2 = i % 2 === 0 ? 64 : 54;
+            svgEl(
+              'line',
+              {
+                x1: (Math.cos(ang) * r1).toFixed(1),
+                y1: (Math.sin(ang) * r1).toFixed(1),
+                x2: (Math.cos(ang) * r2).toFixed(1),
+                y2: (Math.sin(ang) * r2).toFixed(1)
+              },
+              g
+            );
+          }
+          // Expresión amigable para colorear
+          svgEl('circle', { cx: -11, cy: -6, r: 3 }, g);
+          svgEl('circle', { cx: 11, cy: -6, r: 3 }, g);
+          svgEl('path', { d: 'M -12 8 Q 0 18 12 8' }, g);
+        }
+
+        function drawMoon(parent, cx, cy, scale = 1) {
+          const g = lineGroup(parent, cx, cy, scale, 3.4);
+          svgEl(
+            'path',
+            {
+              d: 'M 14 -38 A 40 40 0 1 0 36 28 A 31 31 0 1 1 14 -38 Z'
+            },
+            g
+          );
+          svgEl('circle', { cx: -12, cy: -4, r: 3.5 }, g);
+          svgEl('circle', { cx: -6, cy: 14, r: 2.5 }, g);
+        }
+
+        function drawStar(parent, cx, cy, radius = 16, strokeWidth = 2.6) {
+          const g = lineGroup(parent, cx, cy, 1, strokeWidth);
+          const pts = [];
+          const inner = radius * 0.44;
+          for (let i = 0; i < 10; i++) {
+            const r = i % 2 === 0 ? radius : inner;
+            const a = -Math.PI / 2 + (i * Math.PI) / 5;
+            pts.push(`${(Math.cos(a) * r).toFixed(1)},${(Math.sin(a) * r).toFixed(1)}`);
+          }
+          svgEl('polygon', { points: pts.join(' ') }, g);
+        }
+
+        function drawCloud(parent, cx, cy, scale = 1) {
+          const g = lineGroup(parent, cx, cy, scale, 3.2);
+          svgEl(
+            'path',
+            {
+              d:
+                'M -48 22 ' +
+                'C -64 22 -72 8 -64 -5 ' +
+                'C -58 -16 -44 -18 -36 -14 ' +
+                'C -32 -34 -12 -44 6 -36 ' +
+                'C 20 -46 44 -36 46 -14 ' +
+                'C 62 -14 72 0 66 12 ' +
+                'C 62 20 52 22 44 22 Z'
+            },
+            g
+          );
+        }
+
+        function drawRain(parent, cx, cy, scale = 1) {
+          drawCloud(parent, cx, cy, scale);
+          const g = lineGroup(parent, cx, cy, scale, 2.8);
+          const drops = [
+            [-34, 38],
+            [-12, 48],
+            [12, 38],
+            [34, 48],
+            [-22, 66],
+            [4, 68],
+            [26, 66]
+          ];
+          for (const [dx, dy] of drops) {
+            svgEl(
+              'path',
+              {
+                d: `M ${dx} ${dy - 8} C ${dx - 6} ${dy} ${dx - 6} ${dy + 8} ${dx} ${dy + 8} C ${dx + 6} ${dy + 8} ${dx + 6} ${dy} ${dx} ${dy - 8} Z`
+              },
+              g
+            );
+          }
+        }
+
+        function drawSnowflake(parent, cx, cy, radius = 15) {
+          const g = lineGroup(parent, cx, cy, 1, 2.4);
+          for (let i = 0; i < 3; i++) {
+            const a = (i * Math.PI) / 3;
+            const x = Math.cos(a) * radius;
+            const y = Math.sin(a) * radius;
+            svgEl('line', { x1: -x.toFixed(1), y1: -y.toFixed(1), x2: x.toFixed(1), y2: y.toFixed(1) }, g);
+          }
+          for (let i = 0; i < 6; i++) {
+            const a = (i * Math.PI) / 3;
+            const bx = Math.cos(a) * (radius * 0.58);
+            const by = Math.sin(a) * (radius * 0.58);
+            const a1 = a + 0.55;
+            const a2 = a - 0.55;
+            svgEl(
+              'path',
+              {
+                d: `M ${(bx + Math.cos(a1) * 5).toFixed(1)} ${(by + Math.sin(a1) * 5).toFixed(1)} L ${bx.toFixed(1)} ${by.toFixed(1)} L ${(bx + Math.cos(a2) * 5).toFixed(1)} ${(by + Math.sin(a2) * 5).toFixed(1)}`
+              },
+              g
+            );
+          }
+        }
+
+        function drawRainbow(parent, cx, cy, scale = 1) {
+          const g = lineGroup(parent, cx, cy, scale, 3);
+          const radii = [195, 177, 159, 141, 123];
+          for (const r of radii) {
+            svgEl(
+              'path',
+              {
+                d: `M ${-r} 0 A ${r} ${r} 0 0 1 ${r} 0`
+              },
+              g
+            );
+          }
+          // Nubecitas en los extremos del arcoíris
+          drawCloud(parent, cx - 160 * scale, cy + 8 * scale, 0.62 * scale);
+          drawCloud(parent, cx + 160 * scale, cy + 8 * scale, 0.62 * scale);
+        }
+
+        function drawBalloon(parent, cx, cy, scale = 1) {
+          const g = lineGroup(parent, cx, cy, scale, 3);
+          // Globo aerostático grande con franjas para colorear
+          svgEl(
+            'path',
+            {
+              d: 'M 0 -58 C 36 -58 52 -24 38 10 C 28 32 14 42 12 48 L -12 48 C -14 42 -28 32 -38 10 C -52 -24 -36 -58 0 -58 Z'
+            },
+            g
+          );
+          svgEl('path', { d: 'M 0 -58 C -18 -30 -18 16 -6 48' }, g);
+          svgEl('path', { d: 'M 0 -58 C 18 -30 18 16 6 48' }, g);
+          svgEl('path', { d: 'M -41 -14 Q 0 -4 41 -14' }, g);
+          svgEl('line', { x1: -10, y1: 48, x2: -8, y2: 64 }, g);
+          svgEl('line', { x1: 10, y1: 48, x2: 8, y2: 64 }, g);
+          svgEl('rect', { x: -13, y: 64, width: 26, height: 18, rx: 4 }, g);
+        }
+
+        // --- Horizonte, suelo y agua ---
+        function drawMountains(parent, yBase) {
+          const g = lineGroup(parent, 0, 0, 1, 3.2);
+          svgEl(
+            'path',
+            {
+              d: `M 58 ${yBase} L 195 ${yBase - 145} L 310 ${yBase - 42} L 430 ${yBase - 170} L 575 ${yBase - 38} L 675 ${yBase - 125} L 744 ${yBase - 30}`
+            },
+            g
+          );
+          // Líneas de cumbre nevada
+          svgEl('path', { d: `M 157 ${yBase - 105} L 178 ${yBase - 92} L 196 ${yBase - 108} L 216 ${yBase - 95} L 234 ${yBase - 104}` }, g);
+          svgEl('path', { d: `M 390 ${yBase - 124} L 414 ${yBase - 108} L 434 ${yBase - 126} L 456 ${yBase - 106} L 474 ${yBase - 120}` }, g);
+          svgEl('path', { d: `M 642 ${yBase - 94} L 662 ${yBase - 82} L 678 ${yBase - 95} L 696 ${yBase - 84}` }, g);
+        }
+
+        function drawLandGround(parent, rng, yBase, occupiedBoxes) {
+          const g = lineGroup(parent, 0, 0, 1, 3.2);
+          // Línea principal del suelo con colina suave
+          svgEl(
+            'path',
+            {
+              d: `M 44 ${yBase + 16} Q 220 ${yBase - 24} 410 ${yBase + 4} Q 590 ${yBase + 26} 756 ${yBase - 8}`
+            },
+            g
+          );
+          // Hierba decorativa evitando zonas ocupadas
+          const tuftCount = 8;
+          let placed = 0;
+          let attempts = 0;
+          while (placed < tuftCount && attempts < 40) {
+            attempts++;
+            const gx = randRange(rng, 75, 725);
+            const gy = randRange(rng, yBase + 45, 890);
+            const blocked = occupiedBoxes.some(
+              (b) => Math.abs(gx - b.x) < b.rx && Math.abs(gy - b.y) < b.ry
+            );
+            if (blocked) continue;
+            drawGrassTuft(parent, gx, gy, randRange(rng, 0.85, 1.15));
+            placed++;
+          }
+        }
+
+        function drawGrassTuft(parent, cx, cy, scale = 1) {
+          const g = lineGroup(parent, cx, cy, scale, 2.5);
+          svgEl('path', { d: 'M -10 8 Q -12 -6 -18 -12' }, g);
+          svgEl('path', { d: 'M 0 8 Q 0 -10 2 -18' }, g);
+          svgEl('path', { d: 'M 10 8 Q 12 -5 18 -11' }, g);
+        }
+
+        function drawSeaWaves(parent, yStart, partialShore = false) {
+          const g = lineGroup(parent, 0, 0, 1, 3);
+          const rows = [yStart, yStart + 64, yStart + 128, yStart + 192, yStart + 250];
+          rows.forEach((y, idx) => {
+            const xMin = partialShore && idx < 2 ? 330 : 52;
+            const xMax = 748;
+            let d = `M ${xMin} ${y}`;
+            const step = 64;
+            for (let x = xMin; x < xMax; x += step) {
+              const nextX = Math.min(x + step, xMax);
+              const midX = (x + nextX) / 2;
+              const amp = idx % 2 === 0 ? -14 : 14;
+              d += ` Q ${midX.toFixed(1)} ${(y + amp).toFixed(1)} ${nextX.toFixed(1)} ${y}`;
+            }
+            svgEl('path', { d }, g);
+          });
+        }
+
+        // --- Estructuras y naturaleza principal ---
+        function drawTree(parent, cx, yBottom, scale = 1, isPine = false) {
+          const g = lineGroup(parent, cx, yBottom, scale, 3.4);
+          if (isPine) {
+            svgEl('rect', { x: -12, y: -42, width: 24, height: 42, rx: 3 }, g);
+            svgEl('path', { d: 'M -58 -42 L 0 -122 L 58 -42 Z' }, g);
+            svgEl('path', { d: 'M -46 -98 L 0 -172 L 46 -98 Z' }, g);
+            svgEl('path', { d: 'M -32 -148 L 0 -212 L 32 -148 Z' }, g);
+          } else {
+            // Tronco y copa frondosa
+            svgEl('path', { d: 'M -15 0 Q -12 -46 -18 -96 L -32 -118' }, g);
+            svgEl('path', { d: 'M 15 0 Q 12 -46 18 -96 L 32 -116' }, g);
+            svgEl('path', { d: 'M -15 0 L 15 0' }, g);
+            svgEl('path', { d: 'M -4 -76 L 0 -106 L 12 -86' }, g);
+            svgEl(
+              'path',
+              {
+                d:
+                  'M -42 -96 ' +
+                  'C -74 -96 -82 -136 -56 -156 ' +
+                  'C -62 -188 -28 -212 0 -198 ' +
+                  'C 28 -214 64 -188 56 -156 ' +
+                  'C 82 -134 72 -96 40 -96 ' +
+                  'C 24 -86 -24 -86 -42 -96 Z'
+              },
+              g
+            );
+          }
+        }
+
+        function drawFlower(parent, cx, yBottom, scale = 1) {
+          const g = lineGroup(parent, cx, yBottom, scale, 2.7);
+          // Tallo y hojas
+          svgEl('path', { d: 'M 0 0 Q 3 -26 0 -52' }, g);
+          svgEl('path', { d: 'M 0 -18 Q -18 -28 -16 -38 Q -4 -34 0 -22' }, g);
+          svgEl('path', { d: 'M 1 -24 Q 19 -34 17 -44 Q 5 -40 1 -28' }, g);
+          // Centro y pétalos
+          svgEl('circle', { cx: 0, cy: -66, r: 8 }, g);
+          for (let i = 0; i < 6; i++) {
+            const a = (i * Math.PI) / 3;
+            const px = Math.cos(a) * 16;
+            const py = -66 + Math.sin(a) * 16;
+            svgEl('circle', { cx: px.toFixed(1), cy: py.toFixed(1), r: 8.5 }, g);
+          }
+        }
+
+        function drawHouse(parent, cx, yBottom, scale = 1) {
+          const g = lineGroup(parent, cx, yBottom, scale, 3.4);
+          // Cuerpo
+          svgEl('rect', { x: -72, y: -116, width: 144, height: 116, rx: 4 }, g);
+          // Tejado y chimenea
+          svgEl('path', { d: 'M -86 -116 L 0 -192 L 86 -116 Z' }, g);
+          svgEl('path', { d: 'M 36 -160 L 36 -192 L 56 -192 L 56 -142' }, g);
+          svgEl('path', { d: 'M 46 -202 Q 38 -214 48 -224 Q 56 -232 46 -242' }, g);
+          // Puerta
+          svgEl('path', { d: 'M -22 0 L -22 -58 A 22 22 0 0 1 22 -58 L 22 0 Z' }, g);
+          svgEl('circle', { cx: 12, cy: -30, r: 3 }, g);
+          // Ventanas
+          svgEl('rect', { x: -58, y: -88, width: 26, height: 26, rx: 3 }, g);
+          svgEl('line', { x1: -45, y1: -88, x2: -45, y2: -62 }, g);
+          svgEl('line', { x1: -58, y1: -75, x2: -32, y2: -75 }, g);
+
+          svgEl('rect', { x: 32, y: -88, width: 26, height: 26, rx: 3 }, g);
+          svgEl('line', { x1: 45, y1: -88, x2: 45, y2: -62 }, g);
+          svgEl('line', { x1: 32, y1: -75, x2: 58, y2: -75 }, g);
+        }
+
+        function drawCastle(parent, cx, yBottom, scale = 1) {
+          const g = lineGroup(parent, cx, yBottom, scale, 3.3);
+          // Muralla central
+          svgEl('rect', { x: -56, y: -130, width: 112, height: 130 }, g);
+          // Almenas centrales
+          svgEl(
+            'path',
+            {
+              d: 'M -56 -130 L -56 -146 L -38 -146 L -38 -130 L -18 -130 L -18 -146 L 0 -146 L 0 -130 L 18 -130 L 18 -146 L 38 -146 L 38 -130 L 56 -130'
+            },
+            g
+          );
+          // Torres laterales
+          svgEl('rect', { x: -94, y: -162, width: 38, height: 162 }, g);
+          svgEl('path', { d: 'M -100 -162 L -75 -218 L -50 -162 Z' }, g);
+          svgEl('line', { x1: -75, y1: -218, x2: -75, y2: -244 }, g);
+          svgEl('path', { d: 'M -75 -244 L -50 -234 L -75 -224' }, g);
+
+          svgEl('rect', { x: 56, y: -162, width: 38, height: 162 }, g);
+          svgEl('path', { d: 'M 50 -162 L 75 -218 L 100 -162 Z' }, g);
+          svgEl('line', { x1: 75, y1: -218, x2: 75, y2: -244 }, g);
+          svgEl('path', { d: 'M 75 -244 L 100 -234 L 75 -224' }, g);
+
+          // Torreón central alto
+          svgEl('rect', { x: -24, y: -200, width: 48, height: 54 }, g);
+          svgEl('path', { d: 'M -30 -200 L 0 -252 L 30 -200 Z' }, g);
+          svgEl('line', { x1: 0, y1: -252, x2: 0, y2: -278 }, g);
+          svgEl('path', { d: 'M 0 -278 L 28 -268 L 0 -258' }, g);
+
+          // Portón principal
+          svgEl('path', { d: 'M -24 0 L -24 -56 A 24 24 0 0 1 24 -56 L 24 0 Z' }, g);
+          svgEl('line', { x1: 0, y1: -80, x2: 0, y2: 0 }, g);
+          // Ventanas de torres
+          svgEl('path', { d: 'M -82 -106 L -82 -124 A 7 7 0 0 1 -68 -124 L -68 -106 Z' }, g);
+          svgEl('path', { d: 'M 68 -106 L 68 -124 A 7 7 0 0 1 82 -124 L 82 -106 Z' }, g);
+        }
+
+        function drawBoat(parent, cx, cy, scale = 1) {
+          const g = lineGroup(parent, cx, cy, scale, 3.3);
+          // Casco
+          svgEl('path', { d: 'M -82 0 L 82 0 L 60 36 L -58 36 Z' }, g);
+          svgEl('line', { x1: -72, y1: 14, x2: 72, y2: 14 }, g);
+          svgEl('circle', { cx: -24, cy: 25, r: 5 }, g);
+          svgEl('circle', { cx: 0, cy: 25, r: 5 }, g);
+          svgEl('circle', { cx: 24, cy: 25, r: 5 }, g);
+          // Mástil y velas
+          svgEl('line', { x1: 0, y1: 0, x2: 0, y2: -136 }, g);
+          svgEl('path', { d: 'M 6 -124 L 74 -16 L 6 -16 Z' }, g);
+          svgEl('path', { d: 'M -6 -104 L -56 -16 L -6 -16 Z' }, g);
+          // Banderín
+          svgEl('path', { d: 'M 0 -136 L 28 -126 L 0 -116' }, g);
+        }
+
+        // --- Animales y criaturas ---
+        function drawCat(parent, cx, yBottom, scale = 1) {
+          const g = lineGroup(parent, cx, yBottom, scale, 3);
+          // Cola curva
+          svgEl('path', { d: 'M 28 -16 C 58 -16 64 -58 46 -68 C 36 -74 34 -56 46 -52' }, g);
+          // Cuerpo sentado
+          svgEl('ellipse', { cx: 0, cy: -34, rx: 28, ry: 34 }, g);
+          // Patas delanteras
+          svgEl('path', { d: 'M -12 -22 L -12 0 M 12 -22 L 12 0' }, g);
+          svgEl('ellipse', { cx: -14, cy: -4, rx: 8, ry: 5 }, g);
+          svgEl('ellipse', { cx: 14, cy: -4, rx: 8, ry: 5 }, g);
+          // Cabeza y orejas
+          svgEl('circle', { cx: 0, cy: -84, r: 26 }, g);
+          svgEl('path', { d: 'M -22 -100 L -24 -126 L -4 -109' }, g);
+          svgEl('path', { d: 'M 22 -100 L 24 -126 L 4 -109' }, g);
+          // Cara y bigotes
+          svgEl('circle', { cx: -9, cy: -88, r: 3 }, g);
+          svgEl('circle', { cx: 9, cy: -88, r: 3 }, g);
+          svgEl('polygon', { points: '-4,-79 4,-79 0,-74' }, g);
+          svgEl('path', { d: 'M -8 -70 Q -3 -66 0 -72 Q 3 -66 8 -70' }, g);
+          svgEl('path', { d: 'M -18 -80 L -38 -84 M -18 -74 L -38 -74 M 18 -80 L 38 -84 M 18 -74 L 38 -74' }, g);
+        }
+
+        function drawDog(parent, cx, yBottom, scale = 1) {
+          const g = lineGroup(parent, cx, yBottom, scale, 3);
+          // Cola alegre
+          svgEl('path', { d: 'M 26 -24 Q 50 -42 46 -60' }, g);
+          // Cuerpo
+          svgEl('ellipse', { cx: 0, cy: -34, rx: 28, ry: 33 }, g);
+          // Collar
+          svgEl('path', { d: 'M -18 -60 Q 0 -52 18 -60' }, g);
+          svgEl('circle', { cx: 0, cy: -52, r: 5 }, g);
+          // Patas
+          svgEl('ellipse', { cx: -14, cy: -4, rx: 8, ry: 5 }, g);
+          svgEl('ellipse', { cx: 14, cy: -4, rx: 8, ry: 5 }, g);
+          // Cabeza y orejas caídas
+          svgEl('circle', { cx: 0, cy: -86, r: 26 }, g);
+          svgEl('path', { d: 'M -24 -94 C -40 -90 -42 -58 -28 -54 C -20 -52 -20 -72 -22 -84' }, g);
+          svgEl('path', { d: 'M 24 -94 C 40 -90 42 -58 28 -54 C 20 -52 20 -72 22 -84' }, g);
+          // Hocico
+          svgEl('ellipse', { cx: 0, cy: -75, rx: 14, ry: 10 }, g);
+          svgEl('ellipse', { cx: 0, cy: -79, rx: 5, ry: 3.5 }, g);
+          svgEl('circle', { cx: -9, cy: -91, r: 3 }, g);
+          svgEl('circle', { cx: 9, cy: -91, r: 3 }, g);
+          svgEl('path', { d: 'M -6 -71 Q 0 -65 6 -71' }, g);
+        }
+
+        function drawRabbit(parent, cx, yBottom, scale = 1) {
+          const g = lineGroup(parent, cx, yBottom, scale, 3);
+          // Colita pomposa
+          svgEl('circle', { cx: 28, cy: -18, r: 10 }, g);
+          // Cuerpo
+          svgEl('ellipse', { cx: 0, cy: -30, rx: 24, ry: 30 }, g);
+          // Patitas
+          svgEl('ellipse', { cx: -13, cy: -4, rx: 9, ry: 5 }, g);
+          svgEl('ellipse', { cx: 13, cy: -4, rx: 9, ry: 5 }, g);
+          // Cabeza
+          svgEl('circle', { cx: 0, cy: -76, r: 22 }, g);
+          // Orejas largas
+          svgEl('ellipse', { cx: -10, cy: -116, rx: 7, ry: 24, transform: 'rotate(-8 -10 -116)' }, g);
+          svgEl('ellipse', { cx: 10, cy: -116, rx: 7, ry: 24, transform: 'rotate(8 10 -116)' }, g);
+          // Carita
+          svgEl('circle', { cx: -8, cy: -80, r: 2.8 }, g);
+          svgEl('circle', { cx: 8, cy: -80, r: 2.8 }, g);
+          svgEl('circle', { cx: 0, cy: -72, r: 3 }, g);
+          svgEl('path', { d: 'M -6 -66 Q 0 -62 6 -66' }, g);
+        }
+
+        function drawBear(parent, cx, yBottom, scale = 1) {
+          const g = lineGroup(parent, cx, yBottom, scale, 3.1);
+          // Cuerpo y pancita
+          svgEl('ellipse', { cx: 0, cy: -40, rx: 34, ry: 38 }, g);
+          svgEl('ellipse', { cx: 0, cy: -38, rx: 20, ry: 24 }, g);
+          // Brazos y patitas
+          svgEl('ellipse', { cx: -32, cy: -48, rx: 10, ry: 18, transform: 'rotate(24 -32 -48)' }, g);
+          svgEl('ellipse', { cx: 32, cy: -48, rx: 10, ry: 18, transform: 'rotate(-24 32 -48)' }, g);
+          svgEl('ellipse', { cx: -20, cy: -6, rx: 12, ry: 9 }, g);
+          svgEl('ellipse', { cx: 20, cy: -6, rx: 12, ry: 9 }, g);
+          // Cabeza y orejas redondas
+          svgEl('circle', { cx: 0, cy: -96, r: 28 }, g);
+          svgEl('circle', { cx: -22, cy: -120, r: 10 }, g);
+          svgEl('circle', { cx: 22, cy: -120, r: 10 }, g);
+          svgEl('ellipse', { cx: 0, cy: -87, rx: 13, ry: 10 }, g);
+          svgEl('ellipse', { cx: 0, cy: -91, rx: 5, ry: 3.5 }, g);
+          svgEl('circle', { cx: -10, cy: -102, r: 3 }, g);
+          svgEl('circle', { cx: 10, cy: -102, r: 3 }, g);
+          svgEl('path', { d: 'M -6 -82 Q 0 -77 6 -82' }, g);
+        }
+
+        function drawBird(parent, cx, cy, scale = 1, flying = true) {
+          const g = lineGroup(parent, cx, cy, scale, 2.8);
+          if (flying) {
+            svgEl('ellipse', { cx: 0, cy: 0, rx: 20, ry: 13 }, g);
+            svgEl('circle', { cx: 16, cy: -8, r: 10 }, g);
+            svgEl('path', { d: 'M 25 -9 L 36 -5 L 25 -2 Z' }, g);
+            svgEl('circle', { cx: 18, cy: -10, r: 2 }, g);
+            svgEl('path', { d: 'M -4 -8 C -14 -30 -32 -28 -22 -6' }, g);
+            svgEl('path', { d: 'M -18 2 L -36 -4 L -32 8 Z' }, g);
+          } else {
+            svgEl('ellipse', { cx: 0, cy: -18, rx: 18, ry: 14 }, g);
+            svgEl('circle', { cx: 14, cy: -28, r: 10 }, g);
+            svgEl('path', { d: 'M 23 -30 L 34 -26 L 23 -22 Z' }, g);
+            svgEl('circle', { cx: 16, cy: -30, r: 2 }, g);
+            svgEl('path', { d: 'M -6 -22 Q 4 -14 -6 -10' }, g);
+            svgEl('path', { d: 'M -4 -4 L -4 6 M 4 -4 L 4 6' }, g);
+          }
+        }
+
+        function drawFish(parent, cx, cy, scale = 1, flip = false) {
+          const g = lineGroup(parent, cx, cy, scale, 2.9);
+          if (flip) {
+            g.setAttribute(
+              'transform',
+              `translate(${cx.toFixed(1)}, ${cy.toFixed(1)}) scale(${(-scale).toFixed(3)}, ${scale.toFixed(3)})`
+            );
+          }
+          // Cuerpo del pez
+          svgEl('path', { d: 'M -34 0 C -18 -24 22 -24 38 0 C 22 24 -18 24 -34 0 Z' }, g);
+          // Cola
+          svgEl('path', { d: 'M -34 0 L -56 -18 L -50 0 L -56 18 Z' }, g);
+          // Aleta superior
+          svgEl('path', { d: 'M -6 -18 Q 2 -32 14 -16' }, g);
+          // Branquia, ojo y sonrisa
+          svgEl('path', { d: 'M 14 -12 Q 8 0 14 12' }, g);
+          svgEl('circle', { cx: 23, cy: -5, r: 3 }, g);
+          svgEl('path', { d: 'M 28 5 Q 32 7 35 4' }, g);
+          // Burbujas
+          svgEl('circle', { cx: 48, cy: -14, r: 4 }, g);
+          svgEl('circle', { cx: 56, cy: -28, r: 6 }, g);
+        }
+
+        function drawButterfly(parent, cx, cy, scale = 1) {
+          const g = lineGroup(parent, cx, cy, scale, 2.6);
+          // Cuerpo y antenas
+          svgEl('ellipse', { cx: 0, cy: 0, rx: 4, ry: 18 }, g);
+          svgEl('path', { d: 'M -2 -18 Q -10 -32 -18 -30' }, g);
+          svgEl('path', { d: 'M 2 -18 Q 10 -32 18 -30' }, g);
+          // Alas izquierda y derecha
+          svgEl('path', { d: 'M -4 -8 C -28 -36 -48 -14 -24 2 C -42 12 -28 34 -4 12' }, g);
+          svgEl('path', { d: 'M 4 -8 C 28 -36 48 -14 24 2 C 42 12 28 34 4 12' }, g);
+          // Círculos decorativos en las alas
+          svgEl('circle', { cx: -20, cy: -11, r: 5 }, g);
+          svgEl('circle', { cx: 20, cy: -11, r: 5 }, g);
+          svgEl('circle', { cx: -16, cy: 13, r: 3.5 }, g);
+          svgEl('circle', { cx: 16, cy: 13, r: 3.5 }, g);
+        }
+
+        function drawDragon(parent, cx, yBottom, scale = 1) {
+          const g = lineGroup(parent, cx, yBottom, scale, 3.1);
+          // Cola con punta triangular
+          svgEl('path', { d: 'M 26 -24 C 58 -20 72 -44 64 -60 L 76 -66 L 62 -76 L 54 -60' }, g);
+          // Ala redondeada de dragón amigable
+          svgEl('path', { d: 'M 14 -64 C 46 -110 74 -94 64 -58 C 52 -64 42 -58 34 -50' }, g);
+          // Cuerpo y pancita rayada
+          svgEl('ellipse', { cx: 0, cy: -38, rx: 32, ry: 38 }, g);
+          svgEl('ellipse', { cx: -4, cy: -36, rx: 17, ry: 25 }, g);
+          svgEl('line', { x1: -18, y1: -44, x2: 10, y2: -44 }, g);
+          svgEl('line', { x1: -20, y1: -30, x2: 12, y2: -30 }, g);
+          // Patitas
+          svgEl('ellipse', { cx: -18, cy: -4, rx: 10, ry: 5 }, g);
+          svgEl('ellipse', { cx: 14, cy: -4, rx: 10, ry: 5 }, g);
+          // Cuello y cabeza simpática
+          svgEl('circle', { cx: -12, cy: -96, r: 24 }, g);
+          svgEl('ellipse', { cx: -32, cy: -92, rx: 16, ry: 12 }, g);
+          // Cuernitos y crestas
+          svgEl('path', { d: 'M -4 -118 L 2 -136 L 8 -116' }, g);
+          svgEl('path', { d: 'M -18 -118 L -16 -134 L -8 -119' }, g);
+          // Ojo, fosa nasal y sonrisita
+          svgEl('circle', { cx: -16, cy: -102, r: 3.5 }, g);
+          svgEl('circle', { cx: -40, cy: -95, r: 2 }, g);
+          svgEl('path', { d: 'M -42 -86 Q -32 -81 -24 -86' }, g);
+        }
+
+        /* ===================================================================
+           6. ENVOLTURA DE TEXTO EN SVG (MÁX. 3 LÍNEAS LEGIBLES)
+           =================================================================== */
+        function wrapTextLines(text, maxCharsPerLine, maxLines = 3) {
+          const words = text.trim().split(/\s+/).filter(Boolean);
+          if (words.length === 0) return [];
+
+          const lines = [];
+          let current = '';
+
+          for (let i = 0; i < words.length; i++) {
+            const word = words[i];
+            const candidate = current ? `${current} ${word}` : word;
+            if (candidate.length <= maxCharsPerLine) {
+              current = candidate;
+            } else {
+              if (current) {
+                lines.push(current);
+                if (lines.length === maxLines) {
+                  // Si quedan palabras pendientes, añadir puntos suspensivos a la 3.ª línea
+                  const last = lines[maxLines - 1];
+                  lines[maxLines - 1] =
+                    last.length > maxCharsPerLine - 1
+                      ? `${last.slice(0, maxCharsPerLine - 2).trimEnd()}…`
+                      : `${last}…`;
+                  return lines;
+                }
+                current = word;
+              } else {
+                lines.push(word.slice(0, maxCharsPerLine));
+                if (lines.length === maxLines) return lines;
+                current = '';
+              }
+            }
+          }
+          if (current && lines.length < maxLines) {
+            lines.push(current);
+          }
+          return lines;
+        }
+
+        function fitCaptionLines(text) {
+          const configs = [
+            { fontSize: 23, maxChars: 54, lineHeight: 33 },
+            { fontSize: 20, maxChars: 64, lineHeight: 29 },
+            { fontSize: 18, maxChars: 74, lineHeight: 26 }
+          ];
+          for (const cfg of configs) {
+            const lines = wrapTextLines(text, cfg.maxChars, 3);
+            const hasEllipsis =
+              lines.length === 3 &&
+              lines[2].endsWith('…') &&
+              !text.trim().endsWith('…');
+            if (!hasEllipsis) {
+              return { ...cfg, lines };
+            }
+          }
+          const fallback = configs[configs.length - 1];
+          return {
+            ...fallback,
+            lines: wrapTextLines(text, fallback.maxChars, 3)
+          };
+        }
+
+        function wrapTitleLines(title) {
+          const len = title.trim().length;
+          const maxChars = len > 42 ? 26 : 22;
+          const fontSize = len > 42 ? 42 : 50;
+          const lineHeight = Math.round(fontSize * 1.18);
+          return {
+            fontSize,
+            lineHeight,
+            lines: wrapTextLines(title, maxChars, 3)
+          };
+        }
+
+        /* ===================================================================
+           7. MOTOR DE COMPOSICIÓN DETERMINISTA DE ESCENAS Y PORTADA
+           =================================================================== */
+        function composeSceneArtwork(svg, keywords, rng, layoutRegion) {
+          // layoutRegion define el área vertical disponible (portada vs hoja interior)
+          const skyTop = layoutRegion.skyTop;
+          const horizonY = layoutRegion.horizonY;
+          const groundY = layoutRegion.groundY;
+
+          const hasSea =
+            keywords.has('mar') || keywords.has('barco') || keywords.has('pez');
+          const hasLandStructure =
+            keywords.has('casa') ||
+            keywords.has('castillo') ||
+            keywords.has('arbol');
+
+          // 1) Cielo: arcoíris, sol, luna, nubes, lluvia, nieve, estrellas, globos, pájaros
+          if (keywords.has('arcoiris')) {
+            drawRainbow(svg, 400, skyTop + 175, 0.96);
+          }
+
+          const sunX = keywords.has('arcoiris') ? 145 : rng() > 0.45 ? 148 : 652;
+          const sunY = skyTop + 56;
+          if (keywords.has('sol')) {
+            drawSun(svg, sunX, sunY, 0.92);
+          }
+
+          if (keywords.has('luna')) {
+            const moonX = keywords.has('sol')
+              ? sunX < 400
+                ? 652
+                : 148
+              : rng() > 0.5
+              ? 648
+              : 152;
+            drawMoon(svg, moonX, skyTop + 58, 0.95);
+          }
+
+          // Nubes / lluvia / nieve
+          const cloudSlots = [
+            { x: 295, y: skyTop + 54 },
+            { x: 515, y: skyTop + 72 }
+          ];
+          if (!keywords.has('sol') && !keywords.has('luna')) {
+            cloudSlots.unshift({ x: 165, y: skyTop + 62 });
+          }
+
+          if (keywords.has('lluvia')) {
+            drawRain(svg, cloudSlots[0].x, cloudSlots[0].y, 0.92);
+            if (cloudSlots[1]) {
+              drawRain(svg, cloudSlots[1].x, cloudSlots[1].y, 0.84);
+            }
+          } else if (keywords.has('nube')) {
+            drawCloud(svg, cloudSlots[0].x, cloudSlots[0].y, 0.95);
+            if (cloudSlots[1] && !keywords.has('arcoiris')) {
+              drawCloud(svg, cloudSlots[1].x, cloudSlots[1].y, 0.82);
+            }
+          }
+
+          if (keywords.has('nieve')) {
+            if (!keywords.has('nube') && !keywords.has('lluvia')) {
+              drawCloud(svg, cloudSlots[0].x, cloudSlots[0].y, 0.86);
+            }
+            const flakePositions = [
+              [140, skyTop + 150],
+              [265, skyTop + 165],
+              [395, skyTop + 135],
+              [525, skyTop + 168],
+              [655, skyTop + 148]
+            ];
+            for (const [fx, fy] of flakePositions) {
+              drawSnowflake(svg, fx + randRange(rng, -16, 16), fy, randRange(rng, 12, 16));
+            }
+          }
+
+          if (keywords.has('estrella')) {
+            const starSpots = [
+              [110, skyTop + 34],
+              [230, skyTop + 115],
+              [380, skyTop + 36],
+              [485, skyTop + 124],
+              [600, skyTop + 38],
+              [690, skyTop + 112]
+            ];
+            for (const [sx, sy] of starSpots) {
+              // Evitar superponer sobre sol o luna
+              if (keywords.has('sol') && Math.hypot(sx - sunX, sy - sunY) < 76) continue;
+              drawStar(svg, sx + randRange(rng, -10, 10), sy, randRange(rng, 11, 16));
+            }
+          }
+
+          if (keywords.has('globo')) {
+            const gx = keywords.has('sol') && sunX < 400 ? 640 : 165;
+            drawBalloon(svg, gx, skyTop + 140, 0.92);
+          }
+
+          if (keywords.has('pajaro')) {
+            drawBird(svg, randRange(rng, 220, 310), skyTop + 140, 0.95, true);
+            drawBird(svg, randRange(rng, 490, 585), skyTop + 120, 0.8, true);
+          }
+
+          if (keywords.has('mariposa')) {
+            drawButterfly(svg, randRange(rng, 165, 245), horizonY - 45, 0.95);
+            drawButterfly(svg, randRange(rng, 555, 635), horizonY - 60, 0.82);
+          }
+
+          // 2) Horizonte: montañas
+          if (keywords.has('montana')) {
+            drawMountains(svg, horizonY);
+          }
+
+          // 3) Suelo o agua
+          const occupiedBoxes = [];
+
+          if (hasSea) {
+            const partialShore = hasLandStructure;
+            drawSeaWaves(svg, groundY + 18, partialShore);
+
+            if (partialShore) {
+              const gShore = lineGroup(svg, 0, 0, 1, 3.2);
+              svgEl(
+                'path',
+                {
+                  d: `M 44 ${groundY + 18} Q 210 ${groundY - 12} 336 ${groundY + 42} Q 345 ${groundY + 95} 260 ${groundY + 120}`
+                },
+                gShore
+              );
+            }
+
+            if (keywords.has('barco')) {
+              const boatX = partialShore ? 535 : randRange(rng, 320, 480);
+              drawBoat(svg, boatX, groundY + 16, partialShore ? 0.95 : 1.1);
+            }
+
+            if (keywords.has('pez')) {
+              const fishPositions = partialShore
+                ? [
+                    [445, groundY + 165, false],
+                    [625, groundY + 215, true]
+                  ]
+                : [
+                    [210, groundY + 145, false],
+                    [570, groundY + 185, true],
+                    [390, groundY + 230, false]
+                  ];
+              for (const [fx, fy, flip] of fishPositions) {
+                drawFish(svg, fx, fy, 0.92, flip);
+              }
+            }
+          }
+
+          // 4) Estructuras principales del suelo (castillo, casa, árbol)
+          const structures = [];
+          if (keywords.has('castillo')) structures.push('castillo');
+          if (keywords.has('casa')) structures.push('casa');
+          if (keywords.has('arbol')) structures.push('arbol');
+
+          if (structures.length > 0) {
+            let slots;
+            if (hasSea) {
+              slots =
+                structures.length === 1
+                  ? [{ x: 185, s: 0.88 }]
+                  : [
+                      { x: 135, s: 0.72 },
+                      { x: 265, s: 0.72 }
+                    ];
+            } else if (structures.length === 1) {
+              slots = [{ x: 400 + randRange(rng, -45, 45), s: 1.05 }];
+            } else if (structures.length === 2) {
+              slots = [
+                { x: 225 + randRange(rng, -20, 15), s: 0.92 },
+                { x: 575 + randRange(rng, -15, 20), s: 0.92 }
+              ];
+            } else {
+              slots = [
+                { x: 165, s: 0.78 },
+                { x: 400, s: 0.82 },
+                { x: 635, s: 0.78 }
+              ];
+            }
+
+            structures.slice(0, slots.length).forEach((item, idx) => {
+              const slot = slots[idx];
+              const yBase = groundY + 8;
+              if (item === 'castillo') {
+                drawCastle(svg, slot.x, yBase, slot.s);
+                occupiedBoxes.push({ x: slot.x, y: yBase - 60, rx: 110, ry: 70 });
+              } else if (item === 'casa') {
+                drawHouse(svg, slot.x, yBase, slot.s);
+                occupiedBoxes.push({ x: slot.x, y: yBase - 50, rx: 95, ry: 60 });
+              } else if (item === 'arbol') {
+                drawTree(svg, slot.x, yBase, slot.s, rng() > 0.68);
+                occupiedBoxes.push({ x: slot.x, y: yBase - 50, rx: 75, ry: 60 });
+                // Si hay un árbol y el escenario es muy amplio, añadir otro árbol pequeño equilibrado
+                if (structures.length === 1 && !hasSea) {
+                  const secondX = slot.x > 400 ? 155 : 645;
+                  drawTree(svg, secondX, yBase + 14, 0.72, rng() > 0.5);
+                  occupiedBoxes.push({ x: secondX, y: yBase - 30, rx: 60, ry: 50 });
+                }
+              }
+            });
+          }
+
+          // 5) Personajes terrestres en primer plano (gato, perro, conejo, oso, dragón)
+          const animals = [];
+          if (keywords.has('dragon')) animals.push('dragon');
+          if (keywords.has('oso')) animals.push('oso');
+          if (keywords.has('perro')) animals.push('perro');
+          if (keywords.has('gato')) animals.push('gato');
+          if (keywords.has('conejo')) animals.push('conejo');
+
+          if (animals.length > 0) {
+            const fgY = groundY + (hasSea && !hasLandStructure ? 42 : 175);
+            const fgSlots =
+              animals.length === 1
+                ? [{ x: hasSea && hasLandStructure ? 185 : 400 + randRange(rng, -50, 50), s: 1.05 }]
+                : animals.length === 2
+                ? [
+                    { x: 255, s: 0.96 },
+                    { x: 545, s: 0.96 }
+                  ]
+                : [
+                    { x: 185, s: 0.88 },
+                    { x: 400, s: 0.9 },
+                    { x: 615, s: 0.88 }
+                  ];
+
+            animals.slice(0, fgSlots.length).forEach((animal, idx) => {
+              const slot = fgSlots[idx];
+              const yPos = fgY + (idx % 2 === 0 ? 10 : -8);
+              if (animal === 'dragon') drawDragon(svg, slot.x, yPos, slot.s);
+              if (animal === 'oso') drawBear(svg, slot.x, yPos, slot.s);
+              if (animal === 'perro') drawDog(svg, slot.x, yPos, slot.s);
+              if (animal === 'gato') drawCat(svg, slot.x, yPos, slot.s);
+              if (animal === 'conejo') drawRabbit(svg, slot.x, yPos, slot.s);
+              occupiedBoxes.push({ x: slot.x, y: yPos - 45, rx: 75, ry: 75 });
+            });
+          }
+
+          // 6) Flores (detectadas o decorativas extra si no hay flores y no es puro mar)
+          const shouldDrawFlowers = keywords.has('flor') || !hasSea || hasLandStructure;
+          if (shouldDrawFlowers) {
+            const flowerCandidates = hasSea
+              ? [
+                  [95, groundY + 70],
+                  [235, groundY + 92]
+                ]
+              : [
+                  [105, groundY + 230],
+                  [275, groundY + 258],
+                  [525, groundY + 252],
+                  [690, groundY + 225],
+                  [165, groundY + 110],
+                  [640, groundY + 115]
+                ];
+
+            const targetFlowers = keywords.has('flor') ? 4 : 2;
+            let drawnFlowers = 0;
+            for (const [fx, fy] of flowerCandidates) {
+              if (drawnFlowers >= targetFlowers) break;
+              const jx = fx + randRange(rng, -18, 18);
+              const jy = fy + randRange(rng, -12, 12);
+              const blocked = occupiedBoxes.some(
+                (b) => Math.abs(jx - b.x) < b.rx && Math.abs(jy - b.y) < b.ry
+              );
+              if (blocked) continue;
+              drawFlower(svg, jx, jy, randRange(rng, 0.85, 1.1));
+              occupiedBoxes.push({ x: jx, y: jy - 25, rx: 45, ry: 45 });
+              drawnFlowers++;
+            }
+          }
+
+          // 7) Suelo terrestre y hierba decorativa si no es escena de mar puro
+          if (!hasSea) {
+            drawLandGround(svg, rng, groundY, occupiedBoxes);
+          }
+        }
+
+        function createCoverSvg(title, author, fullStory) {
+          const svg = svgEl('svg', {
+            xmlns: SVG_NS,
+            version: '1.1',
+            viewBox: `0 0 ${VIEWBOX_W} ${VIEWBOX_H}`,
+            role: 'img',
+            'aria-label': `Portada del libro ${title}`
+          });
+
+          drawPageFrame(svg, true);
+
+          // Decoración de estrellas en cabecera de portada
+          const headerStars = [
+            [118, 102, 16],
+            [162, 134, 10],
+            [682, 102, 16],
+            [638, 134, 10]
+          ];
+          for (const [sx, sy, sr] of headerStars) {
+            drawStar(svg, sx, sy, sr, 2.5);
+          }
+
+          // Subtítulo LIBRO PARA COLOREAR
+          const sub = svgEl(
+            'text',
+            {
+              x: 400,
+              y: 108,
+              'text-anchor': 'middle',
+              'font-family': 'system-ui, -apple-system, sans-serif',
+              'font-size': 19,
+              'font-weight': 700,
+              'letter-spacing': '4',
+              fill: STROKE_COLOR
+            },
+            svg
+          );
+          sub.textContent = 'LIBRO PARA COLOREAR';
+
+          // Título grande
+          const titleLayout = wrapTitleLines(title);
+          const titleStartY = 174;
+          const titleEl = svgEl(
+            'text',
+            {
+              x: 400,
+              y: titleStartY,
+              'text-anchor': 'middle',
+              'font-family': 'Georgia, "Times New Roman", serif',
+              'font-size': titleLayout.fontSize,
+              'font-weight': 700,
+              fill: STROKE_COLOR
+            },
+            svg
+          );
+          titleLayout.lines.forEach((line, idx) => {
+            const tspan = svgEl(
+              'tspan',
+              {
+                x: 400,
+                dy: idx === 0 ? 0 : titleLayout.lineHeight
+              },
+              titleEl
+            );
+            tspan.textContent = line;
+          });
+
+          const afterTitleY =
+            titleStartY + (titleLayout.lines.length - 1) * titleLayout.lineHeight;
+
+          // Autor/a si existe
+          let dividerY = afterTitleY + 34;
+          if (author.trim()) {
+            const authorEl = svgEl(
+              'text',
+              {
+                x: 400,
+                y: afterTitleY + 40,
+                'text-anchor': 'middle',
+                'font-family': 'system-ui, -apple-system, sans-serif',
+                'font-size': 21,
+                'font-weight': 500,
+                fill: STROKE_COLOR
+              },
+              svg
+            );
+            authorEl.textContent = `Escrito por ${author.trim()}`;
+            dividerY = afterTitleY + 66;
+          }
+
+          // Separador decorativo antes de la ilustración principal
+          svgEl(
+            'line',
+            {
+              x1: 110,
+              y1: dividerY,
+              x2: 690,
+              y2: dividerY,
+              stroke: STROKE_COLOR,
+              'stroke-width': 2.2,
+              'stroke-linecap': 'round'
+            },
+            svg
+          );
+
+          // Ilustración principal basada en palabras clave de toda la historia + estrellas
+          const keywords = detectKeywords(fullStory);
+          keywords.add('estrella');
+          const rng = createRng(`${title}|${fullStory}|portada`);
+          const skyTop = Math.max(dividerY + 38, 335);
+          composeSceneArtwork(svg, keywords, rng, {
+            skyTop,
+            horizonY: 610,
+            groundY: 660
+          });
+
+          return svg;
+        }
+
+        function createPageSvg(title, fullStory, sceneText, pageIndex, totalPages) {
+          const svg = svgEl('svg', {
+            xmlns: SVG_NS,
+            version: '1.1',
+            viewBox: `0 0 ${VIEWBOX_W} ${VIEWBOX_H}`,
+            role: 'img',
+            'aria-label': `Página ${pageIndex} de ${totalPages}`
+          });
+
+          drawPageFrame(svg, false);
+
+          // Ilustración de la escena
+          const keywords = detectKeywords(sceneText);
+          const rng = createRng(`${title}|${fullStory}|${pageIndex}|${sceneText}`);
+          composeSceneArtwork(svg, keywords, rng, {
+            skyTop: 88,
+            horizonY: 505,
+            groundY: 595
+          });
+
+          // Línea separadora para el pie de página
+          svgEl(
+            'line',
+            {
+              x1: 68,
+              y1: 922,
+              x2: 732,
+              y2: 922,
+              stroke: STROKE_COLOR,
+              'stroke-width': 2.2,
+              'stroke-linecap': 'round'
+            },
+            svg
+          );
+
+          // Texto del fragmento (centrado, legible, máx. 3 líneas)
+          const caption = fitCaptionLines(sceneText);
+          const totalTextH = (caption.lines.length - 1) * caption.lineHeight;
+          const firstLineY = 988 - totalTextH / 2;
+
+          const textEl = svgEl(
+            'text',
+            {
+              x: 400,
+              y: firstLineY,
+              'text-anchor': 'middle',
+              'font-family': 'Georgia, "Times New Roman", serif',
+              'font-size': caption.fontSize,
+              fill: STROKE_COLOR
+            },
+            svg
+          );
+
+          caption.lines.forEach((line, idx) => {
+            const tspan = svgEl(
+              'tspan',
+              {
+                x: 400,
+                dy: idx === 0 ? 0 : caption.lineHeight
+              },
+              textEl
+            );
+            tspan.textContent = line;
+          });
+
+          // Numeración de página tipo "2 / 8"
+          const pageNumEl = svgEl(
+            'text',
+            {
+              x: 734,
+              y: 1072,
+              'text-anchor': 'end',
+              'font-family': 'system-ui, -apple-system, sans-serif',
+              'font-size': 16,
+              'font-weight': 600,
+              fill: STROKE_COLOR
+            },
+            svg
+          );
+          pageNumEl.textContent = `${pageIndex + 1} / ${totalPages + 1}`;
+
+          return svg;
+        }
+
+        /* ===================================================================
+           8. EXPORTACIÓN INDIVIDUAL A SVG
+           =================================================================== */
+        function downloadSvgElement(svgNode, filename) {
+          const serializer = new XMLSerializer();
+          let source = serializer.serializeToString(svgNode);
+          if (!source.startsWith('<?xml')) {
+            source = '<?xml version="1.0" encoding="UTF-8"?>\n' + source;
+          }
+          const blob = new Blob([source], { type: 'image/svg+xml;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = filename;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+
+        /* ===================================================================
+           9. CONTROLADORES DE INTERFAZ Y EVENTOS
+           =================================================================== */
+        const bookForm = document.getElementById('bookForm');
+        const bookTitleInput = document.getElementById('bookTitle');
+        const bookAuthorInput = document.getElementById('bookAuthor');
+        const bookStoryInput = document.getElementById('bookStory');
+        const sheetCountInput = document.getElementById('sheetCount');
+        const autoSheetsBtn = document.getElementById('autoSheetsBtn');
+        const clearStoryBtn = document.getElementById('clearStoryBtn');
+        const printBtn = document.getElementById('printBtn');
+        const validationBox = document.getElementById('validationBox');
+        const storyStats = document.getElementById('storyStats');
+        const emptyState = document.getElementById('emptyState');
+        const pagesGrid = document.getElementById('pagesGrid');
+        const previewToolbar = document.getElementById('previewToolbar');
+        const previewHeading = document.getElementById('previewHeading');
+        const previewCount = document.getElementById('previewCount');
+        const headerSummary = document.getElementById('headerSummary');
+        const exampleButtons = Array.from(document.querySelectorAll('[data-example]'));
+
+        let bookGenerated = false;
+
+        function showError(message) {
+          validationBox.textContent = message;
+          validationBox.classList.add('is-visible');
+        }
+
+        function clearError() {
+          validationBox.textContent = '';
+          validationBox.classList.remove('is-visible');
+        }
+
+        function updateStoryStats() {
+          const text = bookStoryInput.value.trim();
+          const sentences = splitIntoSentences(text);
+          const words = text ? text.split(/\s+/).filter(Boolean).length : 0;
+          storyStats.textContent = `${sentences.length} ${
+            sentences.length === 1 ? 'frase' : 'frases'
+          } · ${words} ${words === 1 ? 'palabra' : 'palabras'}`;
+        }
+
+        function createPageCard(label, filename, svgElement) {
+          const card = document.createElement('article');
+          card.className = 'page-card';
+
+          const bar = document.createElement('div');
+          bar.className = 'page-card-bar';
+
+          const labelEl = document.createElement('span');
+          labelEl.className = 'page-card-label';
+          labelEl.textContent = label;
+
+          const downloadBtn = document.createElement('button');
+          downloadBtn.type = 'button';
+          downloadBtn.className = 'btn btn-secondary btn-download-svg';
+          downloadBtn.textContent = '⬇ SVG';
+          downloadBtn.setAttribute('aria-label', `Descargar ${filename}`);
+          downloadBtn.addEventListener('click', () => {
+            downloadSvgElement(svgElement, filename);
+          });
+
+          bar.appendChild(labelEl);
+          bar.appendChild(downloadBtn);
+
+          const sheet = document.createElement('div');
+          sheet.className = 'a4-sheet';
+          sheet.appendChild(svgElement);
+
+          card.appendChild(bar);
+          card.appendChild(sheet);
+          return card;
+        }
+
+        function resetToEmptyState() {
+          pagesGrid.innerHTML = '';
+          bookGenerated = false;
+          emptyState.classList.remove('is-hidden');
+          previewToolbar.classList.remove('is-visible');
+          headerSummary.textContent = 'Formato A4 vertical · Ilustraciones SVG';
+        }
+
+        function generateBook() {
+          clearError();
+
+          const title = bookTitleInput.value.trim();
+          const author = bookAuthorInput.value.trim();
+          const story = bookStoryInput.value.trim();
+          let sheets = parseInt(sheetCountInput.value, 10);
+
+          if (!title) {
+            showError('Introduce un título para la portada del libro.');
+            bookTitleInput.focus();
+            return false;
+          }
+
+          if (!story) {
+            resetToEmptyState();
+            showError('Escribe una historia o elige un ejemplo antes de generar el libro.');
+            bookStoryInput.focus();
+            return false;
+          }
+
+          if (Number.isNaN(sheets) || sheets < 1) sheets = 1;
+          if (sheets > 24) sheets = 24;
+          sheetCountInput.value = String(sheets);
+
+          const scenes = splitStoryIntoScenes(story, sheets);
+          if (scenes.length === 0) {
+            resetToEmptyState();
+            showError('La historia no contiene texto válido para dividir en escenas.');
+            return false;
+          }
+
+          pagesGrid.innerHTML = '';
+
+          // 1. Portada (no cuenta como hoja interior)
+          const coverSvg = createCoverSvg(title, author, story);
+          pagesGrid.appendChild(createPageCard('Portada', 'portada.svg', coverSvg));
+
+          // 2. Hojas interiores
+          const totalInterior = scenes.length;
+          scenes.forEach((sceneText, idx) => {
+            const pageNumber = idx + 1;
+            const pageSvg = createPageSvg(
+              title,
+              story,
+              sceneText,
+              pageNumber,
+              totalInterior
+            );
+            pagesGrid.appendChild(
+              createPageCard(
+                `Hoja ${pageNumber} (${pageNumber + 1} / ${totalInterior + 1})`,
+                `pagina-${pageNumber}.svg`,
+                pageSvg
+              )
+            );
+          });
+
+          bookGenerated = true;
+          emptyState.classList.add('is-hidden');
+          previewToolbar.classList.add('is-visible');
+          previewHeading.textContent = title;
+          previewCount.textContent = `1 portada · ${totalInterior} ${
+            totalInterior === 1 ? 'hoja interior' : 'hojas interiores'
+          } (${totalInterior + 1} páginas A4)`;
+          headerSummary.textContent = `${totalInterior + 1} páginas A4 listas`;
+
+          return true;
+        }
+
+        // Eventos del formulario
+        bookForm.addEventListener('submit', (event) => {
+          event.preventDefault();
+          generateBook();
+        });
+
+        autoSheetsBtn.addEventListener('click', () => {
+          clearError();
+          const story = bookStoryInput.value.trim();
+          if (!story) {
+            showError('Escribe una historia primero para calcular el número de hojas.');
+            bookStoryInput.focus();
+            return;
+          }
+          const sentences = splitIntoSentences(story);
+          const suggested = Math.max(1, Math.min(24, sentences.length || 1));
+          sheetCountInput.value = String(suggested);
+        });
+
+        printBtn.addEventListener('click', () => {
+          if (!bookGenerated || pagesGrid.children.length === 0) {
+            const ok = generateBook();
+            if (!ok) return;
+          }
+          window.print();
+        });
+
+        clearStoryBtn.addEventListener('click', () => {
+          bookStoryInput.value = '';
+          exampleButtons.forEach((btn) => btn.classList.remove('is-active'));
+          clearError();
+          updateStoryStats();
+          resetToEmptyState();
+          bookStoryInput.focus();
+        });
+
+        bookStoryInput.addEventListener('input', () => {
+          updateStoryStats();
+          clearError();
+          bookGenerated = false;
+        });
+
+        bookTitleInput.addEventListener('input', () => {
+          clearError();
+          bookGenerated = false;
+        });
+
+        bookAuthorInput.addEventListener('input', () => {
+          bookGenerated = false;
+        });
+
+        sheetCountInput.addEventListener('input', () => {
+          bookGenerated = false;
+        });
+
+        exampleButtons.forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const key = btn.getAttribute('data-example');
+            const preset = EXAMPLES[key];
+            if (!preset) return;
+
+            exampleButtons.forEach((b) => b.classList.remove('is-active'));
+            btn.classList.add('is-active');
+
+            bookTitleInput.value = preset.title;
+            bookAuthorInput.value = preset.author;
+            bookStoryInput.value = preset.story;
+            const sentenceCount = splitIntoSentences(preset.story).length;
+            sheetCountInput.value = String(Math.max(1, Math.min(24, sentenceCount)));
+
+            updateStoryStats();
+            generateBook();
+          });
+        });
+
+        // Inicialización
+        updateStoryStats();
+      })();
+    </script>
+  </body>
+</html>
